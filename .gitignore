@@ -1,0 +1,32 @@
+# Builds (download the Windows build from Releases, or build from unity/)
+Builds/
+
+# Development-only harnesses, captures, browser profiles and logs
+.dev/
+.shots/
+.tex/
+.chrome-*/
+*.log
+
+# Unity generated folders
+unity/Library/
+unity/Temp/
+unity/Obj/
+unity/Logs/
+unity/UserSettings/
+unity/Builds/
+*.csproj
+*.sln
+*.slnx
+*.user
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

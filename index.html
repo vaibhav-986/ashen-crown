@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ashen Crown — The Unbroken Dawn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles-extra.css">
+<link rel="stylesheet" href="dawn.css">
+<!-- A crown, inline, so the browser stops asking for a favicon.ico
+     that was never there and logging a 404 on every load. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141118'/%3E%3Cpath d='M6 22 L9 9 L16 16 L23 9 L26 22 Z' fill='%23c9a45c'/%3E%3Crect x='6' y='23' width='20' height='3' fill='%238a6c34'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<canvas id="stage" aria-label="Ashen Crown game canvas"></canvas>
+<canvas id="fx2d" aria-hidden="true"></canvas>
+<div id="vignette3d" aria-hidden="true"></div>
+
+<!-- ────────────────────────── HUD ────────────────────────── -->
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <div class="bar bar-health" title="Health">
+      <div class="bar-fill" id="hp-fill"></div>
+      <span class="bar-text" id="hp-text"></span>
+    </div>
+    <div class="bar bar-stamina" title="Stamina">
+      <div class="bar-fill" id="st-fill"></div>
+    </div>
+    <div class="bar bar-focus" title="Focus">
+      <div class="bar-fill" id="fp-fill"></div>
+    </div>
+    <div class="loadout-row">
+      <span class="flask" title="Crimson Tears — R">✦<b id="flask-count">3</b></span>
+      <span class="loadout-line" id="loadout-line"></span>
+    </div>
+    <div class="xp-track"><span class="xp-fill" id="xp-bar"></span></div>
+  </div>
+
+  <div class="hud-right">
+    <div class="rune-total" title="Runes"><span class="glyph">◆</span><span id="rune-count">0</span></div>
+    <div class="fragment-total" id="relic-count" title="Rune fragments">FRAGMENTS ✦ 0 / 3</div>
+    <div class="level-badge" id="level-badge">LEVEL 0</div>
+    <div class="point-badge hidden" id="point-badge"></div>
+    <div class="view-badge" id="view-badge">THIRD PERSON</div>
+    <div class="weather-badge" id="weather-badge">CLEAR · MORNING</div>
+  </div>
+
+  <canvas id="minimap" width="464" height="464" aria-label="Village and Ring map"></canvas>
+
+  <div id="dialogue" class="hidden">
+    <div class="dlg-name" id="dlg-name"></div>
+    <div class="dlg-text" id="dlg-text"></div>
+    <div class="dlg-foot">Press <b>F</b> again to speak · the road waits</div>
+  </div>
+
+  <div class="god-runes" id="god-runes"></div>
+
+  <div class="boss-wrap hidden" id="boss-wrap">
+    <div class="boss-name" id="boss-name">THE HOLLOW KING</div>
+    <div class="boss-bar"><div class="boss-fill" id="boss-fill"></div></div>
+  </div>
+
+  <!-- Field bosses get their own, much larger bar: it sits low and wide,
+       names the thing, and shows the number so the fight reads as a fight. -->
+  <div class="fboss-wrap hidden" id="fboss-wrap">
+    <div class="fboss-title">
+      <span class="fboss-epithet" id="fboss-epithet">FIELD BOSS</span>
+      <span class="fboss-name" id="fboss-name">THE MIRE WARDEN</span>
+    </div>
+    <div class="fboss-bar">
+      <div class="fboss-fill" id="fboss-fill"></div>
+      <div class="fboss-ghost" id="fboss-ghost"></div>
+      <div class="fboss-ticks"></div>
+    </div>
+    <div class="fboss-row">
+      <span class="fboss-hp" id="fboss-hp">760 / 760</span>
+      <span class="fboss-phase" id="fboss-phase">PHASE I</span>
+    </div>
+  </div>
+
+  <aside class="quest-tracker" aria-label="Current quest">
+    <span class="quest-symbol" id="quest-arrow" aria-hidden="true">↑</span>
+    <div><p id="quest-chapter">I · A Debt to the Living</p><strong id="quest-objective">Speak to Sister Malva.</strong><small id="quest-bearing">N · Journal</small></div>
+  </aside>
+  <div class="target-status hidden" id="target-status"></div>
+  <div class="combat-help">L lock-on · E switch · B parry · N journal</div>
+  <div class="hint hidden" id="hint"></div>
+  <div class="zone-title" id="zone-title"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<!-- ──────────────────────── OVERLAYS ─────────────────────── -->
+<div id="overlay">
+
+  <section class="screen" id="screen-title">
+    <div class="title-inner">
+      <div class="emblem">✦</div>
+      <h1 class="game-title">ASHEN<span>CROWN</span></h1>
+      <p class="eyebrow dawn-label">THE UNBROKEN DAWN</p>
+      <p class="tagline">Every dawn costs a memory. This one will be different.</p>
+      <p class="title-story">A letter in your own handwriting. A king who cannot let go.<br>Follow the forgotten names, and decide what the morning is worth.</p>
+      <div class="title-actions">
+        <button class="btn primary big hidden" id="btn-continue" type="button">Continue the Pilgrimage</button>
+        <button class="btn big" id="btn-begin" type="button">Begin the Pilgrimage</button>
+      </div>
+      <p class="continue-note" id="continue-note">A new story in a valley that remembers.</p>
+      <div class="controls-grid">
+        <span><b>WASD</b> move</span>
+        <span><b>Alt</b> deliberate walk (hold)</span>
+        <span><b>Shift</b> sprint (hold)</span>
+        <span><b>Mouse</b> aim</span>
+        <span><b>LMB</b> light attack</span>
+        <span><b>RMB</b> heavy attack</span>
+        <span><b>U / I</b> off-hand attack</span>
+        <span><b>X</b> swap hands</span>
+        <span><b>Space</b> jump</span>
+        <span><b>Z</b> dodge-roll</span>
+        <span><b>Q</b> dash (hold <b>S</b> to dash back)</span>
+        <span><b>T / Y</b> god runes</span>
+        <span><b>R</b> crimson tear</span>
+        <span><b>F</b> interact / trade</span>
+        <span><b>C</b> character panel</span>
+        <span><b>MMB drag</b> free view</span>
+        <span><b>Wheel</b> zoom</span>
+        <span><b>V</b> third / first / top-down view</span>
+        <span><b>Mouse</b> looks around in 3rd &amp; 1st person</span>
+        <span><b>L / E</b> lock target / switch</span>
+        <span><b>B</b> timed melee parry</span>
+        <span><b>N</b> journal / equipment / travel</span>
+        <span><b>Esc</b> pause</span>
+        <span><b>M</b> mute</span>
+      </div>
+      <p class="footnote">Six bloodlines. Ten armaments. Four wardens. Six memories. Two endings.</p>
+      <div class="title-links"><button class="mode-link" id="btn-mode" type="button">Enter the 3D Realm</button><button class="mode-link" id="btn-settings-title" type="button">Settings &amp; Save Backups</button></div>
+    </div>
+  </section>
+
+  <section class="screen wide" id="screen-creation">
+    <header class="cre-header">
+      <h2>Forge Your Pilgrim</h2>
+      <p>Choose your bloodline, your armament, your off-hand, and the god rune that stirs within you.</p>
+    </header>
+
+    <div class="cre-columns">
+      <div class="cre-col">
+        <h3><span>I</span> Bloodline</h3>
+        <div class="card-grid" id="race-grid"></div>
+      </div>
+      <div class="cre-col">
+        <h3><span>II</span> Armament</h3>
+        <div class="card-grid" id="weapon-grid"></div>
+      </div>
+      <div class="cre-col">
+        <h3><span>III</span> Off-hand</h3>
+        <div class="card-grid" id="secondary-grid"></div>
+      </div>
+      <div class="cre-col">
+        <h3><span>IV</span> God Rune</h3>
+        <div class="card-grid" id="god-grid"></div>
+      </div>
+    </div>
+
+    <footer class="cre-footer">
+      <div class="summary" id="creation-summary">
+        <span class="summary-empty">Select a bloodline, an armament, an off-hand, and a god rune.</span>
+      </div>
+      <div class="actions">
+        <button class="btn ghost" id="btn-back-title" type="button">Back</button>
+        <button class="btn primary" id="btn-start" type="button" disabled>Enter the Ashen Ring</button>
+      </div>
+    </footer>
+  </section>
+
+  <section class="screen" id="screen-pause">
+    <div class="title-inner">
+      <p class="eyebrow">The world holds its breath</p>
+      <h2 class="big-heading">PAUSED</h2>
+      <div class="pause-stats" id="pause-stats"></div>
+      <div class="actions column">
+        <button class="btn primary" id="btn-resume" type="button">Return to the Ring</button>
+        <button class="btn" id="btn-save" type="button">Save Progress</button>
+        <button class="btn" id="btn-settings-pause" type="button">Settings &amp; Backups</button>
+        <button class="btn ghost" id="btn-abandon" type="button">Save &amp; Return to Title</button>
+      </div>
+      <p class="footnote">Press <b>Esc</b> to return · <b>M</b> toggles sound</p>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-monolith">
+    <div class="mono">
+      <header class="mono-header">
+        <p class="eyebrow">A quiet place between deaths</p>
+        <h2>The Ashen Monolith</h2>
+        <p class="screen-sub">Offer the runes you have gathered. The monolith remembers.</p>
+      </header>
+
+      <div class="mono-top">
+        <span>Runes <b id="mono-runes">0</b></span>
+        <span>Level <b id="mono-level">0</b></span>
+      </div>
+
+      <div class="upgrade-list" id="upgrade-list"></div>
+      <p class="mono-points" id="mono-points"></p>
+      <div class="bind-panel" id="bind-panel"></div>
+
+      <div class="actions">
+        <button class="btn" id="btn-rest" type="button">Rest &amp; Refill Tears</button>
+        <button class="btn ghost" id="btn-mono-leave" type="button">Leave</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen wide" id="screen-shop">
+    <div class="shop">
+      <header class="shop-header">
+        <p class="eyebrow" id="shop-region">The Pilgrim Road</p>
+        <h2 id="shop-name">The Ashwright</h2>
+        <p class="screen-sub" id="shop-title">Stall of Iron</p>
+        <p class="shop-greet" id="shop-greet"></p>
+      </header>
+
+      <div class="shop-top">
+        <span>Runes <b id="shop-runes">0</b></span>
+        <span class="shop-hint">Prices are set by the road, not by mercy.</span>
+      </div>
+
+      <div class="shop-list" id="shop-list"></div>
+
+      <div class="actions">
+        <button class="btn ghost" id="btn-shop-leave" type="button">Leave the Stall</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen wide" id="screen-character">
+    <div class="char">
+      <header class="shop-header">
+        <p class="eyebrow">The pilgrim, as they are</p>
+        <h2>Character</h2>
+        <p class="screen-sub">Every level grants three points. Spend them on the body you have now.</p>
+      </header>
+
+      <div class="char-top">
+        <span>Level <b id="char-level">0</b></span>
+        <span>Points <b id="char-points">0</b></span>
+        <span class="char-xp">
+          XP <b id="char-xp">0 / 0</b>
+          <span class="xp-track"><span class="xp-fill" id="char-xp-fill"></span></span>
+        </span>
+      </div>
+
+      <div class="char-stats" id="char-stats"></div>
+
+      <div class="char-gear" id="char-gear"></div>
+
+      <h3 class="char-sub">Pouch</h3>
+      <div class="char-pouch" id="char-pouch"></div>
+
+      <div class="actions">
+        <button class="btn ghost" id="btn-char-leave" type="button">Close</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-death">
+    <div class="title-inner death-inner">
+      <h2 class="death-title">YOU DIED</h2>
+      <p class="death-lost" id="death-lost"></p>
+      <button class="btn primary" id="btn-respawn" type="button">Rise Again at the Monolith</button>
+      <p class="footnote">Your runes wait where you fell. Reach them, and they are yours again.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-victory">
+    <div class="title-inner victory-inner">
+      <p class="eyebrow">The crown is ash, and ash is yours</p>
+      <h2 class="victory-title" id="ending-title">A CROWN<br>WITHOUT A KING</h2>
+      <p class="ending-text" id="ending-text"></p>
+      <div class="victory-stats" id="victory-stats"></div>
+      <div class="actions" id="ending-choices">
+        <button class="btn primary" id="btn-ending-dawn" type="button">Break the Crown</button>
+        <button class="btn" id="btn-ending-keeper" type="button">Become Its Keeper</button>
+      </div>
+      <button class="btn primary hidden" id="btn-explore" type="button">Walk the Unwritten Road</button>
+      <button class="btn ghost" id="btn-anew" type="button">Begin Anew</button>
+      <p class="footnote">Your choice is remembered. The valley remains yours to explore.</p>
+    </div>
+  </section>
+
+  <section class="screen wide" id="screen-journal" aria-labelledby="journal-title">
+    <div class="journal-shell">
+      <header class="journal-header"><div><p class="eyebrow">THE NAMES THE CROWN COULD NOT KEEP</p><h2 id="journal-title">The Pilgrim’s Journal</h2></div><button class="btn ghost" id="btn-journal-close" type="button">Close · N / Esc</button></header>
+      <nav class="journal-tabs" aria-label="Journal sections">
+        <button class="btn selected" data-journal-tab="story" type="button">Story &amp; Vows</button>
+        <button class="btn" data-journal-tab="memories" type="button">Memories</button>
+        <button class="btn" data-journal-tab="equipment" type="button">Armaments</button>
+        <button class="btn" data-journal-tab="travel" type="button">Waystone Travel</button>
+      </nav>
+      <div id="journal-content" class="journal-content"></div>
+    </div>
+  </section>
+  <section class="screen" id="screen-settings" aria-labelledby="settings-title">
+    <div class="settings-shell">
+      <p class="eyebrow">SHAPE THE REALM</p><h2 id="settings-title">Settings</h2>
+      <label class="setting-row"><span>Graphics quality<small>Low: no shadows / post effects. High: cinematic bloom.</small></span><select id="opt-quality"><option value="low">Low</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
+      <label class="setting-row"><span>Master volume</span><input id="opt-volume" type="range" min="0" max="1" step="0.05"></label>
+      <label class="setting-row"><span>Ambient music</span><input id="opt-music" type="checkbox"></label>
+      <label class="setting-row"><span>Mouse sensitivity</span><input id="opt-sensitivity" type="range" min="0.3" max="2" step="0.1"></label>
+      <label class="setting-row"><span>Reduced motion<small>Disables camera shake, lightning flashes and drifting mist.</small></span><input id="opt-motion" type="checkbox"></label>
+      <div class="save-panel"><h3>Your pilgrimage</h3><p id="save-status"></p><p class="save-note">Saves stay in this browser. Export a backup before clearing browser data or changing computers. Both render modes share the same save.</p><div class="actions"><button class="btn" id="btn-export" type="button">Export Backup</button><label class="btn import-button">Import Backup<input id="save-import" type="file" accept=".json,application/json"></label></div></div>
+      <button class="btn primary" id="btn-settings-close" type="button">Return · Esc</button>
+    </div>
+  </section>
+</div>
+
+<div id="flash"></div>
+<svg id="lightning" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+
+<!-- ───────────────────────── SCRIPTS ─────────────────────── -->
+<script src="js/utils.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/verdant.js"></script>
+<script src="js/movement.js"></script>
+<script src="js/views.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/character-meshes.js"></script>
+<script src="js/human-motion.js"></script>
+<script src="js/options.js"></script>
+<script src="js/chronicle.js"></script>
+<script src="js/save.js"></script>
+<script src="js/graphics.js"></script>
+<script>
+  /* Choose the renderer before ui.js/game.js load. Classic scripts keep
+     file:// play working; document.write keeps the order synchronous. */
+  (function () {
+    var mode = new URLSearchParams(location.search).get('render');
+    var use3d = mode !== '2d';
+    document.documentElement.classList.add(use3d ? 'mode3d' : 'mode2d');
+    var files = use3d
+      ? ['vendor/three.min.js', 'js/render3d.js']
+      : ['js/render.js'];
+    files.forEach(function (src) {
+      document.write('<script src="' + src + '"><\/script>');
+    });
+  })();
+</script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
